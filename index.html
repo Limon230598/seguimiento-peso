@@ -1,0 +1,2262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seguimiento de Peso</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Space+Grotesk:wght@400;500;700&display=swap');
+
+  :root {
+    --bg:        #0a0a0a;
+    --bg2:       #111111;
+    --bg3:       #181818;
+    --card:      #1a1a1a;
+    --card2:     #222222;
+    --border:    #2a2a2a;
+    --blue:      #3b82f6;
+    --blue-l:    #60a5fa;
+    --green:     #22c55e;
+    --green-l:   #4ade80;
+    --orange:    #f97316;
+    --orange-l:  #fb923c;
+    --red:       #ef4444;
+    --text:      #f0f0f0;
+    --text2:     #a0a0a0;
+    --text3:     #666666;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    background: linear-gradient(135deg, #0d1117 0%, #111827 50%, #0a0f1a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+
+  .header-left h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--blue-l), var(--green-l));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.02em;
+  }
+
+  .header-left p {
+    font-size: 0.75rem;
+    color: var(--text3);
+    margin-top: 2px;
+  }
+
+  .header-right {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  /* ─── TABS ─── */
+  .tabs {
+    display: flex;
+    gap: 0;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    overflow-x: auto;
+  }
+
+  .tab {
+    padding: 14px 20px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .tab:hover { color: var(--text2); }
+
+  .tab.active {
+    color: var(--orange);
+    border-bottom-color: var(--orange);
+  }
+
+  /* ─── MAIN LAYOUT ─── */
+  main {
+    padding: 28px 32px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ─── SECTION TITLE ─── */
+  .section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 16px;
+  }
+
+  /* ─── GRID ─── */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .span-2 { grid-column: span 2; }
+  .span-3 { grid-column: span 3; }
+
+  /* ─── CARD ─── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+
+  .card-sm { padding: 16px; }
+
+  .card-title {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+
+  /* ─── METRIC CARD ─── */
+  .metric-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .metric-card.above::before { background: var(--red); }
+  .metric-card.below::before { background: var(--green); }
+  .metric-card.ok::before { background: var(--green); }
+
+  .metric-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+
+  .metric-value {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .metric-value span {
+    font-size: 0.9rem;
+    font-weight: 400;
+    color: var(--text2);
+    margin-left: 4px;
+  }
+
+  .metric-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 10px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .metric-status.above {
+    background: rgba(239,68,68,0.12);
+    color: var(--red);
+  }
+
+  .metric-status.below {
+    background: rgba(34,197,94,0.12);
+    color: var(--green);
+  }
+
+  .metric-status.ok {
+    background: rgba(34,197,94,0.12);
+    color: var(--green);
+  }
+
+  .metric-target {
+    font-size: 0.68rem;
+    color: var(--text3);
+    margin-top: 6px;
+  }
+
+  /* ─── PROGRESS BAR ─── */
+  .progress-wrap {
+    margin-top: 12px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: visible;
+    position: relative;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.8s ease;
+  }
+
+  .progress-target-mark {
+    position: absolute;
+    top: -4px;
+    width: 2px;
+    height: 12px;
+    background: var(--green);
+    border-radius: 2px;
+  }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.18s;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  .btn:active { transform: translateY(0); }
+
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-green { background: var(--green); color: #000; }
+  .btn-orange { background: var(--orange); color: #fff; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--text3); color: var(--text); }
+  .btn-sm { padding: 6px 12px; font-size: 0.74rem; }
+
+  /* ─── WEEK SCHEDULE ─── */
+  .week-grid {
+    display: grid;
+    grid-template-columns: 90px repeat(7, 1fr);
+    gap: 2px;
+  }
+
+  .week-header {
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .week-header.day-header { color: var(--orange); }
+  .week-header.meal-label { color: var(--text3); text-align: left; font-size: 0.65rem; }
+
+  .meal-cell {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    min-height: 72px;
+    font-size: 0.68rem;
+    color: var(--text2);
+    line-height: 1.4;
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .meal-cell:hover { border-color: var(--orange); }
+
+  .meal-cell .meal-type {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .meal-cell.desayuno .meal-type { color: var(--orange); }
+  .meal-cell.colacion .meal-type { color: var(--blue-l); }
+  .meal-cell.comida .meal-type { color: var(--green); }
+  .meal-cell.cena .meal-type { color: var(--blue); }
+
+  .meal-text { color: var(--text); font-size: 0.68rem; }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px;
+    width: 90%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .modal h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.1rem;
+    margin-bottom: 18px;
+    color: var(--text);
+  }
+
+  .form-group { margin-bottom: 14px; }
+
+  .form-group label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text2);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 0.85rem;
+    font-family: 'Inter', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: var(--orange);
+  }
+
+  .form-group select option { background: var(--bg2); }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+
+  /* ─── AI CHAT ─── */
+  .ai-output {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: var(--text2);
+    min-height: 100px;
+    white-space: pre-wrap;
+  }
+
+  .ai-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text3);
+    font-size: 0.78rem;
+  }
+
+  .dot-pulse {
+    display: flex;
+    gap: 4px;
+  }
+
+  .dot-pulse span {
+    width: 6px;
+    height: 6px;
+    background: var(--orange);
+    border-radius: 50%;
+    animation: pulse 1.2s infinite;
+  }
+
+  .dot-pulse span:nth-child(2) { animation-delay: 0.2s; }
+  .dot-pulse span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+
+  /* ─── CHART SECTION ─── */
+  .chart-controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .chart-controls select {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-family: 'Inter', sans-serif;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .chart-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    height: 360px;
+  }
+
+  /* ─── HISTORY TABLE ─── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+
+  .data-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .data-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+  }
+
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--bg2); }
+
+  /* ─── BADGE ─── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+
+  .badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-green { background: rgba(34,197,94,0.15); color: var(--green); }
+
+  /* ─── DIVIDER ─── */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 24px 0;
+  }
+
+  /* ─── TOAST ─── */
+  #toast {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 0.8rem;
+    color: var(--text);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    z-index: 300;
+    pointer-events: none;
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 900px) {
+    .grid-3 { grid-template-columns: 1fr 1fr; }
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+    main { padding: 16px; }
+    .week-grid { grid-template-columns: 70px repeat(7, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-left">
+    <h1>⬡ Seguimiento de Peso</h1>
+    <p id="current-date">Cargando fecha...</p>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-ghost btn-sm" onclick="openMeasModal()">📥 Cargar Medición</button>
+    
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('resumen')">Resumen</div>
+  <div class="tab" onclick="showTab('semana')">Cronograma Semanal</div>
+  <div class="tab" onclick="showTab('graficas')">Gráficas</div>
+  <div class="tab" onclick="showTab('historial')">Historial</div>
+  
+</div>
+
+<!-- MAIN -->
+<main>
+
+  <!-- ══════════════ RESUMEN ══════════════ -->
+  <div class="section active" id="tab-resumen">
+    <div class="section-title">Métricas actuales vs objetivo (75 kg)</div>
+
+    <div class="grid-4" style="margin-bottom:14px;">
+      <!-- PESO -->
+      <div class="metric-card" id="card-peso">
+        <div class="metric-label">Peso</div>
+        <div class="metric-value" id="val-peso">85 <span>kg</span></div>
+        <div class="metric-status above" id="status-peso">▲ Por encima</div>
+        <div class="metric-target" id="target-peso">Objetivo: 75 kg</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="bar-peso" style="background:var(--red);"></div>
+          <div class="progress-target-mark" id="mark-peso"></div>
+        </div>
+      </div>
+
+      <!-- IMC -->
+      <div class="metric-card" id="card-imc">
+        <div class="metric-label">IMC</div>
+        <div class="metric-value" id="val-imc">28.1</div>
+        <div class="metric-status above" id="status-imc">▲ Por encima</div>
+        <div class="metric-target" id="target-imc">Objetivo: ~24.1</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="bar-imc" style="background:var(--red);"></div>
+          <div class="progress-target-mark" id="mark-imc"></div>
+        </div>
+      </div>
+
+      <!-- GRASA CORPORAL -->
+      <div class="metric-card" id="card-grasa">
+        <div class="metric-label">Grasa Corporal</div>
+        <div class="metric-value" id="val-grasa">27.5 <span>%</span></div>
+        <div class="metric-status above" id="status-grasa">▲ Por encima</div>
+        <div class="metric-target" id="target-grasa">Objetivo: ~20%</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="bar-grasa" style="background:var(--red);"></div>
+          <div class="progress-target-mark" id="mark-grasa"></div>
+        </div>
+      </div>
+
+      <!-- TEJIDO MAGRO -->
+      <div class="metric-card" id="card-magro">
+        <div class="metric-label">Tejido Magro</div>
+        <div class="metric-value" id="val-magro">68.8 <span>%</span></div>
+        <div class="metric-status below" id="status-magro">▼ Por debajo</div>
+        <div class="metric-target" id="target-magro">Objetivo: ~72%</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="bar-magro" style="background:var(--orange);"></div>
+          <div class="progress-target-mark" id="mark-magro"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:24px;">
+      <!-- MÚSCULO -->
+      <div class="metric-card" id="card-musculo">
+        <div class="metric-label">Músculo Esqueletal</div>
+        <div class="metric-value" id="val-musculo">36.5 <span>%</span></div>
+        <div class="metric-status below" id="status-musculo">▼ Por debajo</div>
+        <div class="metric-target" id="target-musculo">Objetivo: ≥40%</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="bar-musculo" style="background:var(--orange);"></div>
+          <div class="progress-target-mark" id="mark-musculo"></div>
+        </div>
+      </div>
+
+      <!-- GRASA VISCERAL -->
+      <div class="metric-card" id="card-visceral">
+        <div class="metric-label">Grasa Visceral</div>
+        <div class="metric-value" id="val-visceral">14.5</div>
+        <div class="metric-status above" id="status-visceral">▲ Por encima</div>
+        <div class="metric-target" id="target-visceral">Objetivo: ≤9</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="bar-visceral" style="background:var(--red);"></div>
+          <div class="progress-target-mark" id="mark-visceral"></div>
+        </div>
+      </div>
+
+      <!-- TEJIDO ÓSEO -->
+      <div class="metric-card" id="card-oseo">
+        <div class="metric-label">Tejido Óseo</div>
+        <div class="metric-value" id="val-oseo">3.7 <span>%</span></div>
+        <div class="metric-status ok" id="status-oseo">✓ En rango</div>
+        <div class="metric-target" id="target-oseo">Objetivo: 3%–5%</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="bar-oseo" style="background:var(--green);"></div>
+          <div class="progress-target-mark" id="mark-oseo"></div>
+        </div>
+      </div>
+
+      <!-- ÚLTIMA ACTUALIZACIÓN -->
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <div class="card-title">Última medición</div>
+          <div style="font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:4px;" id="last-date">Hoy</div>
+          <div style="font-size:0.75rem;color:var(--text3);">Próxima: mañana en ayunas</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:12px;" onclick="openMeasModal()">+ Cargar nueva medición</button>
+      </div>
+    </div>
+
+    <!-- RESUMEN COMIDA HOY -->
+    <div class="section-title">Comidas de hoy</div>
+    <div class="grid-3" id="today-meals">
+      <!-- generado por JS -->
+    </div>
+  </div>
+
+  <!-- ══════════════ SEMANA ══════════════ -->
+  <div class="section" id="tab-semana">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+      <div class="section-title" style="margin:0;">Cronograma semanal de comidas</div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-ghost btn-sm" onclick="shuffleRecipes()">🤖 Actualizar Recetas (IA)</button>
+        <button class="btn btn-orange btn-sm" onclick="saveMeals()">💾 Guardar semana</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+      <div class="week-grid" id="week-grid"><!-- JS --></div>
+    </div>
+  </div>
+
+  <!-- ══════════════ GRÁFICAS ══════════════ -->
+  <div class="section" id="tab-graficas">
+    <div class="chart-controls">
+      <select id="chart-metric" onchange="renderChart()">
+        <option value="peso">Peso (kg)</option>
+        <option value="imc">IMC</option>
+        <option value="grasa">Grasa Corporal (%)</option>
+        <option value="magro">Tejido Magro (%)</option>
+        <option value="musculo">Músculo Esqueletal (%)</option>
+        <option value="visceral">Grasa Visceral</option>
+        <option value="oseo">Tejido Óseo (%)</option>
+      </select>
+      <select id="chart-res" onchange="renderChart()">
+        <option value="diario">Diario</option>
+        <option value="semanal">Semanal</option>
+        <option value="quincenal">Quincenal</option>
+        <option value="mensual">Mensual</option>
+      </select>
+      <button class="btn btn-blue btn-sm" onclick="renderChart()">Actualizar gráfica</button>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="mainChart"></canvas>
+    </div>
+  </div>
+
+  <!-- ══════════════ HISTORIAL ══════════════ -->
+  <div class="section" id="tab-historial">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+      <div class="section-title" style="margin:0;">Historial de mediciones</div>
+      <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ Exportar CSV</button>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Peso</th>
+            <th>IMC</th>
+            <th>Grasa %</th>
+            <th>Magro %</th>
+            <th>Músculo %</th>
+            <th>Visceral</th>
+            <th>Óseo %</th>
+          </tr>
+        </thead>
+        <tbody id="history-body"><!-- JS --></tbody>
+      </table>
+    </div>
+  </div>
+
+  
+
+</main>
+
+<!-- ═════════ MODAL: CARGAR MEDICIÓN ═════════ -->
+<div class="modal-overlay" id="meas-modal">
+  <div class="modal">
+    <h3>📥 Cargar Medición</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="form-group">
+        <label>Fecha</label>
+        <input type="date" id="m-date" />
+      </div>
+      <div class="form-group">
+        <label>Peso (kg)</label>
+        <input type="number" id="m-peso" step="0.1" placeholder="85" />
+      </div>
+      <div class="form-group">
+        <label>Grasa Corporal (%)</label>
+        <input type="number" id="m-grasa" step="0.1" placeholder="27.5" />
+      </div>
+      <div class="form-group">
+        <label>Tejido Magro (%)</label>
+        <input type="number" id="m-magro" step="0.1" placeholder="68.8" />
+      </div>
+      <div class="form-group">
+        <label>Músculo Esqueletal (%)</label>
+        <input type="number" id="m-musculo" step="0.1" placeholder="36.5" />
+      </div>
+      <div class="form-group">
+        <label>Grasa Visceral</label>
+        <input type="number" id="m-visceral" step="0.1" placeholder="14.5" />
+      </div>
+      <div class="form-group">
+        <label>Tejido Óseo (%)</label>
+        <input type="number" id="m-oseo" step="0.1" placeholder="3.7" />
+      </div>
+      <div class="form-group">
+        <label>IMC (calculado automático)</label>
+        <input type="number" id="m-imc" step="0.1" placeholder="28.1" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeMeasModal()">Cancelar</button>
+      <button class="btn btn-green" onclick="saveMeasurement()">Guardar medición</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════ MODAL: VER / EDITAR COMIDA ═════════ -->
+<div class="modal-overlay" id="meal-modal">
+  <div class="modal" style="max-width:620px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+      <h3 id="meal-modal-title">Platillo</h3>
+      <button class="btn btn-ghost btn-sm" onclick="toggleMealEdit()">✏️ Editar</button>
+    </div>
+    <input type="hidden" id="edit-day" />
+    <input type="hidden" id="edit-meal" />
+
+    <!-- Vista receta -->
+    <div id="meal-view-panel">
+      <div id="meal-recipe-output" class="ai-output" style="min-height:180px;max-height:60vh;overflow-y:auto;"></div>
+      <div style="display:flex;gap:10px;margin-top:14px;justify-content:space-between;align-items:center;">
+        <button class="btn btn-blue btn-sm" onclick="loadRecipeDetail()">🤖 Ver receta completa con gramaje</button>
+        <button class="btn btn-ghost btn-sm" onclick="closeMealModal()">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- Panel edición -->
+    <div id="meal-edit-panel" style="display:none;">
+      <div class="form-group">
+        <label>Nombre del platillo</label>
+        <textarea id="edit-text" rows="3" placeholder="Ej: Bowl de pollo con quinoa y aguacate"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="toggleMealEdit()">Cancelar</button>
+        <button class="btn btn-orange" onclick="saveMealEdit()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+
+// ══════════════════════════════════════════
+//  GITHUB CONFIG
+// ══════════════════════════════════════════
+const GH_USER  = "Limon230598";
+const GH_REPO  = "seguimiento-peso";
+const GH_TOKEN = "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";
+const GH_API   = "https://api.github.com";
+
+async function ghGet(path) {
+  const r = await fetch(GH_API + path, {
+    headers: { Authorization: "token " + GH_TOKEN, Accept: "application/vnd.github.v3+json", "User-Agent": "seguimiento-peso" }
+  });
+  if (!r.ok) throw new Error("GH GET " + r.status);
+  return r.json();
+}
+
+async function ghPut(path, content, sha) {
+  const body = { message: "update", content: btoa(unescape(encodeURIComponent(content))) };
+  if (sha) body.sha = sha;
+  const r = await fetch(GH_API + path, {
+    method: "PUT",
+    headers: { Authorization: "token " + GH_TOKEN, Accept: "application/vnd.github.v3+json", "Content-Type": "application/json", "User-Agent": "seguimiento-peso" },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) { const e = await r.json(); throw new Error(e.message || "GH PUT " + r.status); }
+  return r.json();
+}
+
+// Cargar recetas desde GitHub
+async function loadRecipesFromGitHub() {
+  try {
+    const data = await ghGet(`/repos/${GH_USER}/${GH_REPO}/contents/recetas.json`);
+    const content = decodeURIComponent(escape(atob(data.content.replace(/\n/g,''))));
+    return JSON.parse(content);
+  } catch(e) {
+    console.warn("No se pudo cargar recetas.json desde GitHub:", e.message);
+    return null;
+  }
+}
+
+// Cargar mediciones desde GitHub
+async function loadMeasurementsFromGitHub() {
+  try {
+    const data = await ghGet(`/repos/${GH_USER}/${GH_REPO}/contents/mediciones.json`);
+    const content = decodeURIComponent(escape(atob(data.content.replace(/\n/g,''))));
+    return { measurements: JSON.parse(content), sha: data.sha };
+  } catch(e) {
+    console.warn("No se pudo cargar mediciones desde GitHub:", e.message);
+    return null;
+  }
+}
+
+// Guardar mediciones en GitHub
+let measSha = null;
+async function saveMeasurementsToGitHub(measurements) {
+  try {
+    const content = JSON.stringify(measurements, null, 2);
+    const result = await ghPut(`/repos/${GH_USER}/${GH_REPO}/contents/mediciones.json`, content, measSha);
+    measSha = result.content.sha;
+    showToast("☁️ Medición guardada en la nube");
+  } catch(e) {
+    showToast("⚠️ Error al guardar en GitHub: " + e.message);
+  }
+}
+
+// ══════════════════════════════════════════
+//  RECETAS PRECARGADAS
+// ══════════════════════════════════════════
+const RECIPES = {
+  "Avena con plátano y almendras": {
+    tipo: "Desayuno",
+    tiempo: "10 min",
+    calorias: "380 kcal",
+    proteina: "14g",
+    ingredientes: ["80g avena en hojuelas", "1 plátano mediano (120g)", "20g almendras fileteadas", "240ml leche descremada", "1 cdita canela", "1 cdita miel (opcional)"],
+    pasos: ["Calienta la leche en una olla a fuego medio.", "Agrega la avena y mueve constantemente 5 minutos hasta que espese.", "Vierte en un tazón y coloca el plátano en rodajas encima.", "Añade las almendras y espolvorea canela.", "Agrega miel al gusto."],
+    tip: "La avena aporta fibra que mantiene saciedad. Come 45 min antes del entreno."
+  },
+  "Huevos revueltos con pimiento y tortilla integral": {
+    tipo: "Desayuno",
+    tiempo: "12 min",
+    calorias: "360 kcal",
+    proteina: "22g",
+    ingredientes: ["3 huevos enteros", "1 pimiento rojo en tiras (100g)", "2 tortillas integrales", "1 cda aceite de oliva", "1/4 cebolla picada", "Sal y pimienta al gusto", "Cilantro al gusto"],
+    pasos: ["Calienta el aceite en sartén a fuego medio.", "Sofríe la cebolla 2 min, agrega el pimiento y cocina 3 min más.", "Bate los huevos con sal y pimienta, viértelos en la sartén.", "Mueve suavemente hasta que cuajen.", "Calienta las tortillas en comal y sirve con los huevos."],
+    tip: "Desayuno completo con proteína, carbohidratos complejos y vitamina C del pimiento."
+  },
+  "Smoothie de proteína con avena y berries": {
+    tipo: "Desayuno",
+    tiempo: "5 min",
+    calorias: "340 kcal",
+    proteina: "28g",
+    ingredientes: ["1 scoop proteína en polvo (30g)", "40g avena", "100g berries congelados", "240ml leche descremada", "1/2 plátano", "Hielo al gusto"],
+    pasos: ["Pon todos los ingredientes en la licuadora.", "Licúa a velocidad alta 45 segundos.", "Sirve inmediatamente."],
+    tip: "Ideal pre-entreno. Tómalo 30-45 min antes del CrossFit."
+  },
+  "Hotcakes de avena con miel y fruta": {
+    tipo: "Desayuno",
+    tiempo: "15 min",
+    calorias: "370 kcal",
+    proteina: "18g",
+    ingredientes: ["80g avena molida", "2 huevos", "80ml leche descremada", "1 cdita polvo para hornear", "1 cdita vainilla", "100g fruta de temporada", "1 cda miel"],
+    pasos: ["Mezcla avena molida y polvo para hornear.", "Agrega huevos, leche y vainilla. Mezcla hasta obtener masa homogénea.", "Calienta sartén antiadherente a fuego medio.", "Vierte 1/4 de la mezcla por hotcake. Cocina 2 min por lado.", "Sirve con fruta y miel."],
+    tip: "Sin harina refinada, apto para reducción de grasa."
+  },
+  "Omelette de claras con champiñones y espinaca": {
+    tipo: "Desayuno",
+    tiempo: "12 min",
+    calorias: "280 kcal",
+    proteina: "28g",
+    ingredientes: ["5 claras de huevo", "1 huevo entero", "100g champiñones rebanados", "80g espinacas baby", "1/4 cebolla", "1 cda aceite de oliva", "Sal, pimienta y ajo en polvo"],
+    pasos: ["Bate las claras con el huevo, sal y pimienta.", "Saltea cebolla y champiñones con aceite 4 min.", "Agrega espinacas y cocina 1 min más. Retira.", "En la misma sartén vierte los huevos a fuego medio.", "Cuando cuaje por abajo, coloca el relleno y dobla."],
+    tip: "Alto en proteína, bajo en grasa. Las claras maximizan proteína sin calorías extra."
+  },
+  "Chilaquiles verdes con pollo y crema light": {
+    tipo: "Desayuno",
+    tiempo: "20 min",
+    calorias: "470 kcal",
+    proteina: "35g",
+    ingredientes: ["150g pechuga cocida y deshebrada", "8 tostadas horneadas", "200ml salsa verde", "2 cdas crema light", "30g queso fresco", "1/4 cebolla en aros", "Cilantro al gusto"],
+    pasos: ["Calienta la salsa verde en sartén a fuego medio.", "Agrega las tostadas y el pollo. Mezcla bien.", "Cocina 2 min para que absorban la salsa.", "Sirve y decora con crema, queso, cebolla y cilantro."],
+    tip: "Versión light usando tostadas horneadas. Sabor mexicano dentro del plan calórico."
+  },
+  "Enfrijoladas de pollo con queso": {
+    tipo: "Desayuno",
+    tiempo: "20 min",
+    calorias: "490 kcal",
+    proteina: "38g",
+    ingredientes: ["150g pollo cocido deshebrado", "6 tortillas de maíz", "200g frijoles negros licuados", "40g queso fresco", "1/4 cebolla", "1 cda aceite", "Crema light y cilantro al gusto"],
+    pasos: ["Licúa los frijoles con agua y sal hasta obtener salsa.", "Calienta la salsa en sartén con aceite 3 min.", "Pasa cada tortilla por la salsa caliente.", "Rellena con pollo y dobla.", "Sirve bañadas con más salsa y decora con queso y cebolla."],
+    tip: "Los frijoles aportan proteína vegetal y fibra que complementan al pollo."
+  },
+  "Tostadas de aguacate con huevo pochado": {
+    tipo: "Desayuno",
+    tiempo: "15 min",
+    calorias: "390 kcal",
+    proteina: "20g",
+    ingredientes: ["2 rebanadas pan integral", "1 aguacate maduro", "2 huevos", "1 jitomate en rodajas", "Jugo de limón", "Sal, pimienta y chile en hojuelas", "Vinagre blanco para pochado"],
+    pasos: ["Tuesta el pan.", "Machaca el aguacate con limón y sal.", "Hierve agua con un chorrito de vinagre. Baja a fuego medio.", "Forma un remolino y agrega el huevo. Cocina 3 min.", "Unta el aguacate en el pan, coloca jitomate y el huevo pochado encima."],
+    tip: "Las grasas del aguacate ayudan a absorber vitaminas liposolubles del huevo."
+  },
+  "Bowl de quinoa con huevo y verduras": {
+    tipo: "Desayuno",
+    tiempo: "20 min",
+    calorias: "400 kcal",
+    proteina: "26g",
+    ingredientes: ["100g quinoa cocida", "2 huevos revueltos", "80g espinacas salteadas", "1/2 aguacate", "1 jitomate cherry", "1 cda aceite de oliva", "Sal, pimienta y limón"],
+    pasos: ["Prepara la quinoa según instrucciones.", "Saltea las espinacas con aceite y ajo 2 min.", "Revuelve los huevos en sartén aparte.", "Arma el bowl con quinoa de base, huevos, espinacas, aguacate y jitomate.", "Sazona con sal, pimienta y limón."],
+    tip: "Proteína completa combinando quinoa y huevo. Desayuno de alto rendimiento para CrossFit."
+  },
+  "Claras de huevo con nopales y frijoles": {
+    tipo: "Desayuno",
+    tiempo: "18 min",
+    calorias: "310 kcal",
+    proteina: "30g",
+    ingredientes: ["6 claras de huevo", "150g nopales cocidos en cubos", "100g frijoles bayos cocidos", "1/4 cebolla", "1 jitomate", "1 cda aceite", "Epazote y sal al gusto"],
+    pasos: ["Sofríe cebolla y jitomate 3 min.", "Agrega los nopales cocidos y los frijoles. Cocina 4 min.", "Vierte las claras batidas encima y mueve hasta que cuajen.", "Sazona con sal y epazote."],
+    tip: "Desayuno muy alto en proteína y fibra. Los nopales reducen la absorción de glucosa."
+  },
+  "Molletes de frijol con pechuga": {
+    tipo: "Desayuno",
+    tiempo: "15 min",
+    calorias: "420 kcal",
+    proteina: "32g",
+    ingredientes: ["2 mitades de bolillo integral", "100g pechuga cocida rebanada", "100g frijoles refritos light", "50g queso Oaxaca", "Pico de gallo al gusto"],
+    pasos: ["Precalienta el horno a 180°C.", "Unta los frijoles sobre las mitades de bolillo.", "Coloca el pollo rebanado encima.", "Añade el queso y hornea 8-10 min hasta dorar.", "Sirve con pico de gallo."],
+    tip: "Versión proteica de los molletes tradicionales. El bolillo integral mantiene fibra y saciedad."
+  },
+  "Tacos de huevo con chorizo de pavo": {
+    tipo: "Desayuno",
+    tiempo: "15 min",
+    calorias: "400 kcal",
+    proteina: "28g",
+    ingredientes: ["3 huevos", "80g chorizo de pavo", "3 tortillas de maíz", "1/4 cebolla", "Salsa verde al gusto", "Cilantro y limón"],
+    pasos: ["Cocina el chorizo en sartén a fuego medio 4 min.", "Agrega la cebolla y sofríe 2 min más.", "Bate los huevos y viértelos. Revuelve hasta cuajar.", "Calienta las tortillas y arma los tacos.", "Sirve con salsa verde, cilantro y limón."],
+    tip: "El chorizo de pavo tiene 60% menos grasa que el de cerdo tradicional."
+  },
+  "Pancakes de plátano y proteína": {
+    tipo: "Desayuno",
+    tiempo: "15 min",
+    calorias: "350 kcal",
+    proteina: "25g",
+    ingredientes: ["1 plátano maduro", "2 huevos", "1 scoop proteína vainilla (25g)", "1 cdita polvo para hornear", "Canela al gusto", "Fruta y miel para servir"],
+    pasos: ["Machaca el plátano hasta obtener puré.", "Mezcla con los huevos, proteína en polvo, polvo para hornear y canela.", "Calienta sartén antiadherente a fuego medio.", "Cocina 2 min por lado hasta dorar.", "Sirve con fruta y miel."],
+    tip: "Solo 3 ingredientes principales. Alto en proteína, sin gluten y sin azúcar añadida."
+  },
+  "Avena overnight con chía y mango": {
+    tipo: "Desayuno",
+    tiempo: "5 min (preparar noche anterior)",
+    calorias: "360 kcal",
+    proteina: "16g",
+    ingredientes: ["70g avena", "200ml leche descremada", "2 cditas chía", "100g mango picado", "1 cda miel", "1 cdita vainilla"],
+    pasos: ["Mezcla la avena, chía, leche, miel y vainilla en un frasco.", "Tapa y refrigera toda la noche.", "Por la mañana agrega el mango picado encima.", "Sirve frío directamente del frasco."],
+    tip: "Perfecta para días ocupados. La chía aporta omega-3 y la avena carbohidratos de liberación lenta."
+  },
+  "Chilaquiles rojos con huevo estrellado": {
+    tipo: "Desayuno",
+    tiempo: "18 min",
+    calorias: "410 kcal",
+    proteina: "20g",
+    ingredientes: ["8 tostadas horneadas", "200ml salsa roja", "2 huevos", "2 cdas crema light", "30g queso fresco", "1 cda aceite", "Cebolla y cilantro"],
+    pasos: ["Calienta la salsa en sartén con aceite.", "Agrega las tostadas y bañalas bien. Cocina 2 min.", "En sartén aparte fríe los huevos con poco aceite.", "Sirve los chilaquiles con el huevo encima.", "Decora con crema, queso, cebolla y cilantro."],
+    tip: "Las tostadas horneadas reducen 60% la grasa vs tortillas fritas tradicionales."
+  },
+  "Burrito integral de huevo y frijol": {
+    tipo: "Desayuno",
+    tiempo: "12 min",
+    calorias: "420 kcal",
+    proteina: "24g",
+    ingredientes: ["1 tortilla integral grande", "3 huevos revueltos", "80g frijoles negros", "30g queso panela", "Salsa picante al gusto", "Espinacas frescas"],
+    pasos: ["Calienta la tortilla en comal.", "Revuelve los huevos con sal y pimienta.", "Calienta los frijoles en microondas o sartén.", "Arma el burrito: frijoles, huevos, queso y espinacas.", "Enrolla y sirve con salsa."],
+    tip: "Portátil y completo. Ideal cuando tienes prisa antes del entreno matutino."
+  },
+  "Sopa de avena con leche y canela": {
+    tipo: "Desayuno",
+    tiempo: "12 min",
+    calorias: "320 kcal",
+    proteina: "14g",
+    ingredientes: ["80g avena", "300ml leche descremada", "1 manzana rallada", "1 cdita canela", "1 cda piloncillo o miel", "Nuez picada (15g)"],
+    pasos: ["Calienta la leche a fuego medio.", "Agrega la avena y la manzana rallada.", "Mueve constantemente 6 min hasta espesar.", "Endulza con piloncillo o miel.", "Sirve y espolvorea canela y nuez."],
+    tip: "La manzana rallada añade pectina, fibra que regula el colesterol y la glucosa en sangre."
+  },
+  "Huevos a la mexicana con frijoles": {
+    tipo: "Desayuno",
+    tiempo: "15 min",
+    calorias: "350 kcal",
+    proteina: "24g",
+    ingredientes: ["3 huevos", "1 jitomate picado", "1/4 cebolla", "1 chile serrano", "100g frijoles negros cocidos", "1 cda aceite", "Sal y cilantro"],
+    pasos: ["Sofríe cebolla, chile y jitomate en aceite 3 min.", "Bate los huevos y agrega a la sartén.", "Revuelve hasta cuajar.", "Calienta los frijoles por separado.", "Sirve los huevos con los frijoles al lado y cilantro."],
+    tip: "Desayuno clásico mexicano muy equilibrado. El chile acelera el metabolismo temporalmente."
+  },
+  "Wrap integral de huevo y aguacate": {
+    tipo: "Desayuno",
+    tiempo: "10 min",
+    calorias: "380 kcal",
+    proteina: "22g",
+    ingredientes: ["1 tortilla integral grande", "3 huevos revueltos", "1/2 aguacate", "1 jitomate", "Lechuga romana", "Sal y pimienta", "Salsa valentina al gusto"],
+    pasos: ["Revuelve los huevos con sal y pimienta.", "Calienta la tortilla en comal.", "Unta el aguacate sobre la tortilla.", "Agrega los huevos, jitomate y lechuga.", "Enrolla y sirve con salsa."],
+    tip: "El aguacate aporta grasas monoinsaturadas que mejoran la sensibilidad a la insulina."
+  },
+  "Pudín de chía con coco y piña": {
+    tipo: "Desayuno",
+    tiempo: "5 min (reposar 4 hrs)",
+    calorias: "300 kcal",
+    proteina: "12g",
+    ingredientes: ["40g semillas de chía", "200ml leche de coco light", "100g piña picada", "1 cda miel", "1 cdita extracto de vainilla", "Coco rallado sin azúcar (10g)"],
+    pasos: ["Mezcla chía, leche de coco, miel y vainilla.", "Refrigera mínimo 4 horas o toda la noche.", "Sirve en un tazón con la piña y el coco rallado encima."],
+    tip: "Rico en omega-3 y fibra. La chía absorbe 10 veces su peso en agua, generando saciedad duradera."
+  },
+  "Yogur griego con fresas": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "3 min",
+    calorias: "180 kcal",
+    proteina: "18g",
+    ingredientes: ["200g yogur griego natural", "100g fresas frescas", "1 cdita miel", "5g semillas de chía"],
+    pasos: ["Lava y corta las fresas en mitades.", "Coloca el yogur en un tazón.", "Añade las fresas encima.", "Agrega la miel y las semillas de chía."],
+    tip: "Alta en proteína y probióticos. Ideal post-entreno para recuperación muscular."
+  },
+  "Manzana con mantequilla de cacahuate": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "3 min",
+    calorias: "200 kcal",
+    proteina: "6g",
+    ingredientes: ["1 manzana mediana (150g)", "2 cdas mantequilla de cacahuate natural (30g)"],
+    pasos: ["Lava y corta la manzana en gajos.", "Sirve la mantequilla en un tazón pequeño.", "Usa los gajos para dipear."],
+    tip: "Combinación ideal de carbohidratos y grasa saludable para sostener energía entre comidas."
+  },
+  "Nueces y una naranja": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "2 min",
+    calorias: "190 kcal",
+    proteina: "4g",
+    ingredientes: ["30g nueces naturales", "1 naranja mediana (180g)"],
+    pasos: ["Pela la naranja y separa en gajos.", "Sirve junto con las nueces."],
+    tip: "La vitamina C de la naranja potencia la absorción de minerales. Las nueces aportan omega-3."
+  },
+  "Pepino con hummus": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "3 min",
+    calorias: "120 kcal",
+    proteina: "5g",
+    ingredientes: ["1 pepino grande", "80g hummus"],
+    pasos: ["Lava y corta el pepino en bastones.", "Sirve el hummus en un tazón para dipear."],
+    tip: "Snack muy bajo en calorías y alto en fibra. Ideal para calmar el hambre sin romper el déficit."
+  },
+  "Yogur griego con granola": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "3 min",
+    calorias: "250 kcal",
+    proteina: "16g",
+    ingredientes: ["200g yogur griego natural", "30g granola sin azúcar", "1 cdita miel"],
+    pasos: ["Sirve el yogur en un tazón.", "Agrega la granola encima.", "Añade la miel."],
+    tip: "Elige granola sin azúcar añadida para no sabotear el déficit calórico."
+  },
+  "Jícama con limón": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "5 min",
+    calorias: "80 kcal",
+    proteina: "1g",
+    ingredientes: ["200g jícama pelada", "Jugo de 1 limón", "Chile en polvo al gusto", "Sal al gusto"],
+    pasos: ["Corta la jícama en bastones o cubos.", "Exprímele el limón.", "Espolvorea chile y sal."],
+    tip: "Snack casi libre de calorías, muy alto en fibra y agua. Perfecta para el plan calórico."
+  },
+  "Queso cottage con jitomate": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "3 min",
+    calorias: "130 kcal",
+    proteina: "14g",
+    ingredientes: ["150g queso cottage", "1 jitomate mediano", "Sal, pimienta y orégano"],
+    pasos: ["Corta el jitomate en rodajas.", "Sirve el cottage en un tazón.", "Coloca el jitomate encima y sazona."],
+    tip: "Alto en caseína, proteína de absorción lenta. Ideal entre comidas para preservar músculo."
+  },
+  "Plátano con mantequilla de almendra": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "2 min",
+    calorias: "210 kcal",
+    proteina: "5g",
+    ingredientes: ["1 plátano mediano (120g)", "2 cdas mantequilla de almendra (30g)"],
+    pasos: ["Pela el plátano.", "Unta la mantequilla o úsala para dipear."],
+    tip: "Snack perfecto pre-entreno. El plátano da energía rápida y el potasio previene calambres."
+  },
+  "Palitos de zanahoria con hummus": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "5 min",
+    calorias: "110 kcal",
+    proteina: "4g",
+    ingredientes: ["2 zanahorias medianas (150g)", "70g hummus"],
+    pasos: ["Pela las zanahorias y córtalas en bastones.", "Sirve el hummus en tazón para dipear."],
+    tip: "Beta-caroteno de la zanahoria más proteína vegetal del hummus. Snack ideal para el déficit."
+  },
+  "Almendras y una pera": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "2 min",
+    calorias: "185 kcal",
+    proteina: "5g",
+    ingredientes: ["25g almendras naturales", "1 pera mediana (160g)"],
+    pasos: ["Lava la pera.", "Sirve junto con las almendras."],
+    tip: "Snack equilibrado con fibra, grasa buena y azúcar natural. Sostiene energía sin picos de glucosa."
+  },
+  "Manzana y almendras": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "2 min",
+    calorias: "175 kcal",
+    proteina: "4g",
+    ingredientes: ["1 manzana mediana", "20g almendras naturales"],
+    pasos: ["Lava la manzana y córtala en gajos.", "Sirve con las almendras."],
+    tip: "Las almendras regulan el colesterol y apoyan la salud cardiovascular."
+  },
+  "Jícama con tajín": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "5 min",
+    calorias: "75 kcal",
+    proteina: "1g",
+    ingredientes: ["200g jícama pelada", "1 cdita tajín", "Jugo de 1 limón"],
+    pasos: ["Corta la jícama en bastones.", "Exprímele limón y espolvorea tajín."],
+    tip: "Snack casi sin calorías. La jícama tiene inulina, fibra prebiótica que mejora la microbiota."
+  },
+  "Fruta de temporada": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "3 min",
+    calorias: "100 kcal",
+    proteina: "1g",
+    ingredientes: ["200g fruta de temporada (melón, papaya, sandía o mango)"],
+    pasos: ["Pela y corta la fruta.", "Sirve en un tazón o plato."],
+    tip: "La papaya y melón tienen enzimas digestivas naturales que mejoran absorción de nutrientes."
+  },
+  "Yogur con nueces": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "2 min",
+    calorias: "200 kcal",
+    proteina: "14g",
+    ingredientes: ["170g yogur griego natural", "25g nueces", "1 cdita miel"],
+    pasos: ["Sirve el yogur.", "Agrega las nueces troceadas.", "Añade la miel."],
+    tip: "Las nueces regulan el cortisol post-entrenamiento. Colación perfecta entre comidas."
+  },
+  "Edamame con sal de mar": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "5 min",
+    calorias: "150 kcal",
+    proteina: "12g",
+    ingredientes: ["150g edamame en vaina", "Sal de mar al gusto", "Jugo de limón (opcional)"],
+    pasos: ["Hierve el edamame 3-5 min en agua con sal.", "Escurre y espolvorea sal de mar.", "Sirve con limón opcional."],
+    tip: "El edamame tiene proteína completa con todos los aminoácidos esenciales. Muy saciante."
+  },
+  "Tostadas con cottage y jitomate": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "5 min",
+    calorias: "160 kcal",
+    proteina: "12g",
+    ingredientes: ["2 tostadas horneadas", "100g queso cottage", "1 jitomate rebanado", "Orégano y pimienta negra"],
+    pasos: ["Unta el cottage sobre las tostadas.", "Coloca las rodajas de jitomate encima.", "Espolvorea orégano y pimienta."],
+    tip: "Proteína de caseína + carbohidratos complejos. Perfecto para la colación de media tarde."
+  },
+  "Gelatina de proteína con fruta": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "5 min (preparar antes)",
+    calorias: "100 kcal",
+    proteina: "10g",
+    ingredientes: ["1 sobre gelatina light", "1 scoop proteína vainilla (15g)", "100g fruta picada", "250ml agua caliente"],
+    pasos: ["Disuelve la gelatina en agua caliente.", "Agrega la proteína en polvo y mezcla bien.", "Agrega la fruta y refrigera hasta cuajar."],
+    tip: "Snack dulce sin culpa. La proteína añadida prolonga la saciedad vs la gelatina regular."
+  },
+  "Pepino con queso panela y chile": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "5 min",
+    calorias: "130 kcal",
+    proteina: "9g",
+    ingredientes: ["1 pepino grande", "80g queso panela", "Chile en polvo", "Limón y sal"],
+    pasos: ["Corta el pepino en rodajas gruesas.", "Corta el queso en cubos.", "Mezcla en un plato y sazona con chile, limón y sal."],
+    tip: "Alta en proteína y muy baja en calorías. El queso panela es uno de los más bajos en grasa."
+  },
+  "Nueces con arándanos secos": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "1 min",
+    calorias: "180 kcal",
+    proteina: "4g",
+    ingredientes: ["25g nueces", "20g arándanos secos sin azúcar"],
+    pasos: ["Mezcla las nueces con los arándanos.", "Sirve en un tazón pequeño."],
+    tip: "Snack portátil. Los arándanos son ricos en antioxidantes que reducen la inflamación post-entreno."
+  },
+  "Batido de proteína con leche": {
+    tipo: "Colaci\u00f3n",
+    tiempo: "3 min",
+    calorias: "190 kcal",
+    proteina: "28g",
+    ingredientes: ["1 scoop proteína (30g)", "250ml leche descremada", "Hielo al gusto"],
+    pasos: ["Mezcla la proteína con la leche fría en coctelera o licuadora.", "Agrega hielo.", "Sirve inmediatamente."],
+    tip: "La opción más rápida post-entreno. La leche añade caseína para recuperación muscular prolongada."
+  },
+  "Pechuga a la plancha con arroz integral y brócoli": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "450 kcal",
+    proteina: "45g",
+    ingredientes: ["180g pechuga de pollo", "150g arroz integral cocido", "200g brócoli en floretes", "1 cda aceite de oliva", "2 dientes ajo picado", "Jugo de 1 limón", "Sal, pimienta y orégano al gusto"],
+    pasos: ["Sazona la pechuga con sal, pimienta, ajo y limón. Marina 10 min.", "Calienta sartén a fuego alto con el aceite.", "Cocina la pechuga 6-7 min por lado hasta dorar.", "Cuece el brócoli en agua con sal 4 minutos. Escurre.", "Sirve la pechuga rebanada sobre el arroz con el brócoli."],
+    tip: "Platillo base para reducción de grasa. El arroz integral tiene índice glucémico bajo."
+  },
+  "Chuleta ahumada con puré de camote y ensalada verde": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "480 kcal",
+    proteina: "40g",
+    ingredientes: ["200g chuleta de puerco ahumada", "250g camote", "1 cda mantequilla", "60ml leche descremada", "100g mezcla de lechugas", "1 jitomate", "1 pepino", "1 cda aceite de oliva", "Jugo de limón, sal y pimienta"],
+    pasos: ["Cuece el camote pelado en cubos en agua con sal 15 min. Escurre y machaca con mantequilla y leche.", "Calienta sartén a fuego alto. Sella la chuleta 3 min por lado.", "Corta jitomate y pepino. Mezcla con lechugas, aceite, limón y sal.", "Sirve la chuleta con el puré y la ensalada."],
+    tip: "La chuleta ahumada ya viene cocida, solo necesita calentarse. Rica en proteína."
+  },
+  "Salmón a la plancha con arroz y calabaza": {
+    tipo: "Comida",
+    tiempo: "20 min",
+    calorias: "410 kcal",
+    proteina: "36g",
+    ingredientes: ["180g filete de salmón", "150g arroz cocido", "200g calabaza italiana en cubos", "1 cda aceite de oliva", "Jugo de 1 limón", "Sal, pimienta y eneldo"],
+    pasos: ["Sazona el salmón con limón, eneldo, sal y pimienta.", "Calienta sartén con aceite a fuego medio-alto.", "Cocina el salmón 4-5 min por lado.", "Saltea la calabaza con aceite y sal 8 min hasta dorar.", "Sirve el salmón con arroz y calabaza."],
+    tip: "La calabaza tiene pocas calorías y mucha fibra. Aumenta volumen del plato sin subir calorías."
+  },
+  "Chuleta ahumada con frijoles negros y nopales": {
+    tipo: "Comida",
+    tiempo: "20 min",
+    calorias: "460 kcal",
+    proteina: "42g",
+    ingredientes: ["200g chuleta ahumada", "150g frijoles negros cocidos", "150g nopales en cubos", "1/4 cebolla", "1 jitomate", "Cilantro, sal y pimienta", "1 cda aceite de oliva"],
+    pasos: ["Cuece los nopales en agua con sal y bicarbonato 10 min. Escurre bien.", "Sofríe cebolla y jitomate con aceite 3 min.", "Agrega nopales y frijoles. Sazona y cocina 5 min.", "En sartén aparte sella la chuleta 3 min por lado.", "Sirve la chuleta con los frijoles y nopales."],
+    tip: "Platillo mexicano muy nutritivo. Los nopales reducen el índice glucémico de la comida."
+  },
+  "Pollo al ajillo con arroz integral y ensalada": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "440 kcal",
+    proteina: "43g",
+    ingredientes: ["180g pechuga de pollo en cubos", "150g arroz integral cocido", "5 dientes ajo laminados", "100g mezcla de lechugas", "1 jitomate", "2 cdas aceite de oliva", "Jugo de limón, perejil, sal y pimienta"],
+    pasos: ["Calienta el aceite a fuego medio. Dora el ajo laminado 2 min.", "Sube el fuego, agrega el pollo y cocina 8 min hasta dorar.", "Sazona con sal, pimienta y perejil.", "Mezcla la lechuga con jitomate, limón y sal.", "Sirve el pollo al ajillo con arroz y ensalada."],
+    tip: "El ajo tiene propiedades antiinflamatorias que complementan la recuperación post-CrossFit."
+  },
+  "Salmón teriyaki con arroz y edamame": {
+    tipo: "Comida",
+    tiempo: "20 min",
+    calorias: "450 kcal",
+    proteina: "40g",
+    ingredientes: ["180g filete de salmón", "150g arroz cocido", "100g edamame sin cáscara", "2 cdas salsa soya baja en sodio", "1 cda miel", "1 cdita jengibre rallado", "1 diente ajo", "Ajonjolí para decorar"],
+    pasos: ["Mezcla soya, miel, jengibre y ajo para la salsa teriyaki.", "Marina el salmón 10 min.", "Cocina el salmón en sartén 4 min por lado bañando con la salsa.", "Calienta el edamame.", "Sirve el salmón sobre el arroz con edamame y ajonjolí."],
+    tip: "El jengibre tiene propiedades antiinflamatorias que aceleran la recuperación muscular."
+  },
+  "Chuleta ahumada con arroz rojo y calabacita": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "460 kcal",
+    proteina: "40g",
+    ingredientes: ["200g chuleta ahumada", "150g arroz rojo cocido", "200g calabacita en rodajas", "1/4 cebolla", "1 jitomate", "1 cda aceite de oliva", "Sal, pimienta y comino"],
+    pasos: ["Sofríe cebolla y jitomate con aceite 3 min.", "Agrega el arroz y mezcla con el sofrito.", "En sartén aparte saltea la calabacita con sal 5 min.", "Sella la chuleta 3 min por lado.", "Sirve la chuleta con arroz rojo y calabacita."],
+    tip: "El arroz rojo tiene más fibra que el blanco y un índice glucémico más bajo."
+  },
+  "Pollo al horno con zanahoria y quinoa": {
+    tipo: "Comida",
+    tiempo: "35 min",
+    calorias: "430 kcal",
+    proteina: "42g",
+    ingredientes: ["180g muslos de pollo deshuesados", "150g quinoa cocida", "200g zanahoria en bastones", "1 cda aceite de oliva", "1 cdita paprika", "1 cdita ajo en polvo", "Sal, pimienta y tomillo"],
+    pasos: ["Precalienta horno a 200°C.", "Mezcla aceite, paprika, ajo, sal y pimienta. Unta en el pollo.", "Coloca el pollo y la zanahoria en charola. Hornea 25-30 min.", "Sirve sobre la quinoa cocida."],
+    tip: "La quinoa es proteína completa con los 9 aminoácidos esenciales."
+  },
+  "Pechuga de pollo con lentejas y verduras": {
+    tipo: "Comida",
+    tiempo: "30 min",
+    calorias: "440 kcal",
+    proteina: "46g",
+    ingredientes: ["180g pechuga de pollo", "150g lentejas cocidas", "100g espinacas", "1 jitomate picado", "1/4 cebolla", "2 dientes ajo", "1 cda aceite de oliva", "Comino, sal y pimienta"],
+    pasos: ["Cocina la pechuga en sartén con aceite 6-7 min por lado. Rebana.", "En la misma sartén sofríe cebolla y ajo 2 min.", "Agrega jitomate, comino y las lentejas. Cocina 5 min.", "Añade espinacas y mueve hasta que reduzcan.", "Sirve el pollo sobre las lentejas."],
+    tip: "Lentejas + pollo = proteína completa. Las lentejas también aportan hierro y fibra."
+  },
+  "Salmón al horno con brócoli y papa": {
+    tipo: "Comida",
+    tiempo: "30 min",
+    calorias: "430 kcal",
+    proteina: "38g",
+    ingredientes: ["180g filete de salmón", "200g brócoli en floretes", "150g papa cambray", "2 cdas aceite de oliva", "Jugo de 1 limón", "2 dientes ajo", "Sal, pimienta y perejil"],
+    pasos: ["Precalienta horno a 200°C.", "Cuece la papa al vapor 15 min.", "Coloca el salmón en charola. Baña con aceite, limón, ajo, sal y pimienta.", "Añade el brócoli alrededor. Hornea 15-18 min.", "Sirve con la papa. Decora con perejil."],
+    tip: "El brócoli aporta sulforafano que ayuda al metabolismo de grasas."
+  },
+  "Pollo a la plancha con camote y pepino": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "390 kcal",
+    proteina: "40g",
+    ingredientes: ["180g pechuga de pollo", "200g camote en cubos", "1 pepino en rodajas", "1 cda aceite de oliva", "Jugo de limón", "Sal, pimienta, paprika y comino"],
+    pasos: ["Cuece el camote en agua con sal 15 min. Escurre.", "Sazona el pollo con paprika, comino, sal y pimienta.", "Cocina en sartén con aceite 6-7 min por lado.", "Sirve con el camote y el pepino con limón y sal."],
+    tip: "El camote tiene vitamina A que apoya la función inmune y recuperación muscular."
+  },
+  "Chuleta ahumada con puré de coliflor y espárragos": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "390 kcal",
+    proteina: "38g",
+    ingredientes: ["200g chuleta ahumada", "300g coliflor", "150g espárragos", "1 cda mantequilla", "60ml leche descremada", "1 cda aceite", "Sal, pimienta y nuez moscada"],
+    pasos: ["Cuece la coliflor en agua con sal 12 min. Escurre y licúa con mantequilla, leche y nuez moscada.", "Asa los espárragos en sartén con aceite 5 min.", "Sella la chuleta en sartén caliente 3 min por lado.", "Sirve la chuleta sobre el puré con espárragos."],
+    tip: "Puré de coliflor reemplaza al de papa con 1/3 de las calorías."
+  },
+  "Salmón con quinoa y verduras asadas": {
+    tipo: "Comida",
+    tiempo: "30 min",
+    calorias: "440 kcal",
+    proteina: "39g",
+    ingredientes: ["180g filete de salmón", "150g quinoa cocida", "150g pimiento morón", "150g calabaza", "100g cebolla morada", "2 cdas aceite de oliva", "Jugo de limón, tomillo, sal y pimienta"],
+    pasos: ["Precalienta horno a 200°C.", "Corta verduras en trozos. Mezcla con 1 cda aceite, sal y tomillo. Hornea 20 min.", "Sazona el salmón con limón, sal y pimienta. Cocina en sartén 5 min por lado.", "Sirve el salmón sobre la quinoa con verduras asadas."],
+    tip: "La quinoa aporta proteína completa para músculos bien nutridos."
+  },
+  "Bowl de pollo con arroz y aguacate": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "460 kcal",
+    proteina: "42g",
+    ingredientes: ["180g pechuga de pollo", "150g arroz integral cocido", "1/2 aguacate", "100g jitomates cherry", "1 pepino", "2 cdas aceite de oliva", "Jugo de limón", "Comino, chile en polvo, sal"],
+    pasos: ["Sazona el pollo con comino, chile, sal y pimienta.", "Cocina en sartén 6-7 min por lado. Rebana en tiras.", "Mezcla jitomates y pepino con aceite y limón.", "Arma el bowl: arroz de base, pollo, aguacate y ensalada.", "Decora con más limón y chile."],
+    tip: "Bowl completo con proteína, grasa buena y carbohidratos complejos. Ideal para recuperación."
+  },
+  "Tacos de pollo con guacamole": {
+    tipo: "Comida",
+    tiempo: "20 min",
+    calorias: "430 kcal",
+    proteina: "38g",
+    ingredientes: ["180g pollo deshebrado sazonado", "4 tortillas de maíz", "1 aguacate", "1/4 cebolla", "1 jitomate", "Cilantro y limón", "Salsa de tu preferencia"],
+    pasos: ["Calienta el pollo en sartén con poca agua y sal.", "Prepara el guacamole: machaca aguacate con limón, sal y cebolla.", "Calienta las tortillas en comal.", "Arma los tacos con pollo, guacamole y jitomate picado.", "Decora con cilantro y limón."],
+    tip: "Las tortillas de maíz tienen más fibra y menos calorías que las de harina."
+  },
+  "Salmón en salsa de mostaza con verduras": {
+    tipo: "Comida",
+    tiempo: "22 min",
+    calorias: "400 kcal",
+    proteina: "37g",
+    ingredientes: ["180g filete de salmón", "2 cdas mostaza Dijon", "1 cda miel", "200g mezcla de verduras (brócoli, zanahoria, chícharo)", "150g arroz cocido", "1 cda aceite de oliva", "Sal y pimienta"],
+    pasos: ["Mezcla mostaza y miel. Unta sobre el salmón.", "Cocina el salmón en sartén con aceite 5 min por lado.", "Cuece las verduras al vapor 6 min.", "Sirve el salmón sobre el arroz con las verduras."],
+    tip: "La mostaza Dijon añade sabor sin calorías extra y contiene cúrcuma con propiedades antiinflamatorias."
+  },
+  "Pollo encebollado con papas y ensalada": {
+    tipo: "Comida",
+    tiempo: "30 min",
+    calorias: "450 kcal",
+    proteina: "41g",
+    ingredientes: ["180g muslos de pollo", "1 cebolla grande en aros", "200g papas en cubos", "100g mezcla de lechugas", "1 cda aceite", "Sal, pimienta, tomillo y laurel", "Jugo de limón"],
+    pasos: ["Dora el pollo en sartén con aceite a fuego alto 5 min.", "Agrega la cebolla y cocina a fuego medio 8 min hasta caramelizar.", "Cuece las papas en agua con sal 12 min.", "Prepara la ensalada con limón y sal.", "Sirve el pollo encebollado con papas y ensalada."],
+    tip: "La cebolla caramelizada aporta sabor natural sin salsas. Rica en quercetina antiinflamatoria."
+  },
+  "Chuleta ahumada con lentejas guisadas": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "470 kcal",
+    proteina: "44g",
+    ingredientes: ["200g chuleta ahumada", "200g lentejas cocidas", "1 zanahoria en cubos", "1 jitomate", "1/4 cebolla", "2 dientes ajo", "1 cda aceite", "Comino, orégano, sal y pimienta"],
+    pasos: ["Sofríe cebolla, ajo y jitomate con aceite 3 min.", "Agrega la zanahoria y cocina 4 min.", "Incorpora las lentejas, comino y orégano. Cocina 8 min.", "Sella la chuleta en sartén aparte 3 min por lado.", "Sirve la chuleta sobre las lentejas guisadas."],
+    tip: "Las lentejas con chuleta forman una combinación de proteínas que maximiza aminoácidos esenciales."
+  },
+  "Pollo con espinacas y pasta integral": {
+    tipo: "Comida",
+    tiempo: "25 min",
+    calorias: "440 kcal",
+    proteina: "40g",
+    ingredientes: ["160g pechuga de pollo", "100g pasta integral cocida", "150g espinacas baby", "3 dientes ajo", "1/2 jitomate en cubos", "1 cda aceite de oliva", "Albahaca, sal y pimienta"],
+    pasos: ["Cocina el pollo en sartén con sal y pimienta 6 min por lado. Rebana.", "En la misma sartén sofríe el ajo 1 min. Agrega jitomate y espinacas 3 min.", "Mezcla con la pasta cocida.", "Sirve la pasta con el pollo encima.", "Decora con albahaca."],
+    tip: "La pasta integral tiene el doble de fibra que la blanca. Mejora el tránsito intestinal y saciedad."
+  },
+  "Salmón al vapor con espinacas y camote": {
+    tipo: "Cena",
+    tiempo: "25 min",
+    calorias: "420 kcal",
+    proteina: "38g",
+    ingredientes: ["180g filete de salmón", "150g espinacas baby", "200g camote en cubos", "2 dientes ajo", "1 cda aceite de oliva", "Jugo de 1 limón", "Sal y pimienta al gusto"],
+    pasos: ["Cuece el camote en agua con sal 15 min. Escurre.", "Sazona el salmón con limón, sal y pimienta.", "Cocina el salmón al vapor 12 min o en sartén 5 min por lado.", "Saltea el ajo 1 min, agrega las espinacas y mueve 2 min.", "Sirve el salmón con camote y espinacas."],
+    tip: "El omega-3 del salmón reduce inflamación muscular post-CrossFit. Cena ideal para recuperación nocturna."
+  },
+  "Pollo al horno con zanahoria y quinoa cena": {
+    tipo: "Cena",
+    tiempo: "35 min",
+    calorias: "400 kcal",
+    proteina: "40g",
+    ingredientes: ["160g pechuga de pollo", "120g quinoa cocida", "180g zanahoria en bastones", "1 cda aceite de oliva", "Jugo de limón", "Sal, pimienta, paprika y comino"],
+    pasos: ["Precalienta horno a 200°C.", "Sazona el pollo con paprika, comino, sal, pimienta y limón.", "Coloca en charola con la zanahoria. Hornea 28 min.", "Sirve sobre la quinoa cocida."],
+    tip: "Cena baja en grasa con carbohidratos moderados. La quinoa da aminoácidos para la recuperación nocturna."
+  },
+  "Chuleta ahumada con puré de coliflor cena": {
+    tipo: "Cena",
+    tiempo: "22 min",
+    calorias: "370 kcal",
+    proteina: "36g",
+    ingredientes: ["180g chuleta ahumada", "300g coliflor", "1 cda mantequilla light", "50ml leche descremada", "Sal, pimienta, nuez moscada", "Cebollín para decorar"],
+    pasos: ["Cuece la coliflor en agua con sal 12 min. Licúa con mantequilla, leche, sal y nuez moscada.", "Sella la chuleta en sartén caliente 3 min por lado.", "Sirve la chuleta sobre el puré.", "Decora con cebollín."],
+    tip: "Cena ligera y muy saciante. El puré de coliflor tiene 80% menos carbohidratos que el de papa."
+  },
+  "Salmón con quinoa y espárragos": {
+    tipo: "Cena",
+    tiempo: "22 min",
+    calorias: "410 kcal",
+    proteina: "38g",
+    ingredientes: ["170g filete de salmón", "120g quinoa cocida", "150g espárragos", "1 cda aceite de oliva", "Jugo de 1 limón", "Sal, pimienta y eneldo"],
+    pasos: ["Sazona el salmón con limón, eneldo, sal y pimienta.", "Cocina en sartén con aceite 5 min por lado.", "Asa los espárragos en sartén con aceite y sal 5 min.", "Sirve el salmón con quinoa y espárragos."],
+    tip: "Los espárragos son diuréticos naturales. Ayudan a reducir retención de líquidos."
+  },
+  "Pollo a la plancha con ensalada abundante": {
+    tipo: "Cena",
+    tiempo: "20 min",
+    calorias: "360 kcal",
+    proteina: "42g",
+    ingredientes: ["180g pechuga de pollo", "150g mezcla de lechugas", "1 aguacate", "1 pepino", "1 jitomate", "2 cdas aceite de oliva", "Vinagre de manzana", "Sal, pimienta y mostaza"],
+    pasos: ["Cocina el pollo en sartén con sal y pimienta 6-7 min por lado.", "Mezcla lechugas, aguacate, pepino y jitomate.", "Prepara el aderezo con aceite, vinagre, mostaza y sal.", "Rebana el pollo y coloca sobre la ensalada.", "Bañar con el aderezo."],
+    tip: "Cena muy baja en carbohidratos. Ideal para días donde quieras acelerar la pérdida de grasa."
+  },
+  "Chuleta ahumada con espinacas y papa al horno": {
+    tipo: "Cena",
+    tiempo: "35 min",
+    calorias: "420 kcal",
+    proteina: "38g",
+    ingredientes: ["180g chuleta ahumada", "150g espinacas", "1 papa mediana (180g)", "1 cda aceite de oliva", "2 dientes ajo", "Sal, pimienta y pimentón"],
+    pasos: ["Precalienta horno a 200°C. Envuelve la papa en papel aluminio y hornea 35 min.", "Saltea el ajo con aceite 1 min. Agrega espinacas y cocina 2 min.", "Sella la chuleta en sartén 3 min por lado.", "Abre la papa y rellena con las espinacas.", "Sirve junto con la chuleta."],
+    tip: "La papa al horno con cáscara tiene mucho potasio que repone lo perdido durante el entreno."
+  },
+  "Salmón al horno con verduras mediterráneas": {
+    tipo: "Cena",
+    tiempo: "28 min",
+    calorias: "400 kcal",
+    proteina: "36g",
+    ingredientes: ["170g filete de salmón", "150g pimiento rojo y amarillo", "100g jitomates cherry", "1/2 cebolla morada", "1 calabaza italiana", "2 cdas aceite de oliva", "Orégano, tomillo, sal y pimienta"],
+    pasos: ["Precalienta horno a 200°C.", "Coloca todas las verduras cortadas en charola con aceite, orégano y sal.", "Hornea las verduras 15 min.", "Coloca el salmón sobre las verduras. Hornea 12-15 min más.", "Sirve directo de la charola."],
+    tip: "Técnica de una sola charola. Las verduras mediterráneas son antioxidantes naturales."
+  },
+  "Pollo deshebrado con nopales y frijoles cena": {
+    tipo: "Cena",
+    tiempo: "20 min",
+    calorias: "390 kcal",
+    proteina: "40g",
+    ingredientes: ["170g pollo cocido deshebrado", "150g nopales cocidos", "120g frijoles bayos", "1/4 cebolla", "1 jitomate", "1 cda aceite", "Epazote, sal y pimienta"],
+    pasos: ["Sofríe cebolla y jitomate con aceite 3 min.", "Agrega los nopales cocidos y los frijoles.", "Incorpora el pollo deshebrado y cocina 5 min.", "Sazona con epazote, sal y pimienta."],
+    tip: "Platillo muy mexicano y nutritivo. Los nopales aportan fibra mucilaginosa que mejora la digestión."
+  },
+  "Tazón de salmón con arroz integral y pepino": {
+    tipo: "Cena",
+    tiempo: "18 min",
+    calorias: "390 kcal",
+    proteina: "36g",
+    ingredientes: ["170g filete de salmón", "120g arroz integral cocido", "1 pepino en rodajas", "1/2 aguacate", "2 cdas salsa soya baja en sodio", "1 cdita aceite de ajonjolí", "Ajonjolí tostado"],
+    pasos: ["Cocina el salmón en sartén con poca sal 5 min por lado.", "Desmenúzalo en trozos medianos.", "Arma el bowl: arroz de base, salmón, pepino y aguacate.", "Baña con soya y aceite de ajonjolí.", "Decora con ajonjolí tostado."],
+    tip: "Inspirado en el poke bowl hawaiano. El aceite de ajonjolí añade sabor intenso con poca cantidad."
+  },
+  "Pollo con calabacita y arroz integral": {
+    tipo: "Cena",
+    tiempo: "25 min",
+    calorias: "400 kcal",
+    proteina: "40g",
+    ingredientes: ["170g pechuga de pollo", "200g calabacita en rodajas", "120g arroz integral cocido", "2 dientes ajo", "1 cda aceite de oliva", "Hierbas de provenza", "Sal y pimienta"],
+    pasos: ["Sazona el pollo con hierbas, sal y pimienta.", "Cocina en sartén con aceite 6 min por lado.", "En la misma sartén saltea el ajo y la calabacita 5 min.", "Sirve el pollo sobre el arroz con la calabacita."],
+    tip: "Las hierbas de provenza tienen propiedades digestivas que mejoran la absorción nocturna de nutrientes."
+  },
+  "Chuleta ahumada con ensalada tibia de lentejas": {
+    tipo: "Cena",
+    tiempo: "22 min",
+    calorias: "430 kcal",
+    proteina: "42g",
+    ingredientes: ["180g chuleta ahumada", "150g lentejas cocidas", "80g espinacas", "1 jitomate cherry", "1/4 cebolla morada", "2 cdas aceite de oliva", "Vinagre balsámico, sal y pimienta"],
+    pasos: ["Sella la chuleta en sartén caliente 3 min por lado.", "Calienta las lentejas en sartén con aceite 3 min.", "Agrega las espinacas y cocina 1 min.", "Mezcla con jitomate y cebolla morada.", "Adereza con vinagre balsámico y sirve con la chuleta."],
+    tip: "La ensalada tibia de lentejas facilita la digestión nocturna mejor que las legumbres frías."
+  },
+};
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ══════════════════════════════════════════
+//  ESTADO GLOBAL
+// ══════════════════════════════════════════
+const GOAL = {
+  peso: 75,
+  imc: 24.1,
+  grasa: 20,
+  magro: 72,
+  musculo: 40,
+  visceral: 9,
+  oseoMin: 3, oseoMax: 5
+};
+
+const DAYS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const MEALS = ['Desayuno','Colación AM','Comida','Colación PM','Cena'];
+const MEAL_CLASSES = ['desayuno','colacion','comida','colacion','cena'];
+
+let appState = loadState();
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('healthDash');
+    if (s) return JSON.parse(s);
+  } catch(e) {}
+  return {
+    measurements: [
+      {
+        date: localToday(),
+        peso: 85, imc: 28.1, grasa: 27.5, magro: 68.8,
+        musculo: 36.5, visceral: 14.5, oseo: 3.7
+      }
+    ],
+    meals: buildDefaultMeals(),
+    lastGenerated: null
+  };
+}
+
+function saveState() {
+  try { localStorage.setItem('healthDash', JSON.stringify(appState)); } catch(e) {}
+}
+
+function buildDefaultMeals() {
+  return {
+    "Lun": {
+      "Desayuno": "Avena con plátano y almendras",
+      "Colación AM": "Yogur griego con fresas",
+      "Comida": "Pechuga a la plancha con arroz integral y brócoli",
+      "Colación PM": "Manzana con mantequilla de cacahuate",
+      "Cena": "Salmón al vapor con espinacas y camote"
+    },
+    "Mar": {
+      "Desayuno": "Huevos revueltos con pimiento y tortilla integral",
+      "Colación AM": "Nueces y una naranja",
+      "Comida": "Chuleta ahumada con puré de camote y ensalada verde",
+      "Colación PM": "Yogur griego con granola",
+      "Cena": "Pollo al horno con zanahoria y quinoa"
+    },
+    "Mié": {
+      "Desayuno": "Smoothie de proteína con avena y berries",
+      "Colación AM": "Pepino con hummus",
+      "Comida": "Salmón a la plancha con arroz y calabaza",
+      "Colación PM": "Jícama con limón",
+      "Cena": "Pechuga de pollo con lentejas y verduras"
+    },
+    "Jue": {
+      "Desayuno": "Hotcakes de avena con miel y fruta",
+      "Colación AM": "Almendras y una pera",
+      "Comida": "Chuleta ahumada con frijoles negros y nopales",
+      "Colación PM": "Queso cottage con jitomate",
+      "Cena": "Salmón al horno con brócoli y papa al vapor"
+    },
+    "Vie": {
+      "Desayuno": "Omelette de claras con champiñones y espinaca",
+      "Colación AM": "Plátano con mantequilla de almendra",
+      "Comida": "Pollo al ajillo con arroz integral y ensalada",
+      "Colación PM": "Palitos de zanahoria con hummus",
+      "Cena": "Chuleta ahumada con puré de coliflor y espárragos"
+    },
+    "Sáb": {
+      "Desayuno": "Chilaquiles verdes con pollo y crema light",
+      "Colación AM": "Fruta de temporada",
+      "Comida": "Salmón teriyaki con arroz y edamame",
+      "Colación PM": "Yogur con nueces",
+      "Cena": "Pollo a la plancha con camote y pepino"
+    },
+    "Dom": {
+      "Desayuno": "Enfrijoladas de pollo con queso",
+      "Colación AM": "Manzana y almendras",
+      "Comida": "Chuleta ahumada con arroz rojo y calabacita",
+      "Colación PM": "Jícama con tajín",
+      "Cena": "Salmón con quinoa y verduras asadas"
+    }
+  };
+}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  // Fecha
+  const now = new Date();
+  document.getElementById('current-date').textContent =
+    now.toLocaleDateString('es-MX', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  document.getElementById('m-date').value = localToday();
+
+  updateMetricCards();
+  renderTodayMeals();
+  renderWeekGrid();
+  renderHistory();
+  renderChart();
+
+  // Cargar recetas y mediciones desde GitHub
+  showToast("☁️ Conectando con GitHub...");
+  loadRecipesFromGitHub().then(recipes => {
+    if (recipes) {
+      window.RECIPES = recipes;
+      showToast("✅ " + Object.keys(recipes).length + " recetas cargadas");
+    }
+  });
+  loadMeasurementsFromGitHub().then(result => {
+    if (result && result.measurements && result.measurements.length > 0) {
+      measSha = result.sha;
+      appState.measurements = result.measurements;
+      updateMetricCards();
+      renderHistory();
+      renderChart();
+      showToast("✅ Mediciones cargadas desde la nube");
+    }
+  });
+});
+
+// ══════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════
+function showTab(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'graficas') setTimeout(renderChart, 80);
+}
+
+// ══════════════════════════════════════════
+//  METRIC CARDS
+// ══════════════════════════════════════════
+function updateMetricCards() {
+  const m = appState.measurements[appState.measurements.length - 1];
+  if (!m) return;
+
+  setMetric('peso', m.peso, 'kg', GOAL.peso, 56, 95, false);
+  setMetric('imc', m.imc, '', GOAL.imc, 18, 35, false);
+  setMetric('grasa', m.grasa, '%', GOAL.grasa, 10, 35, false);
+  setMetric('magro', m.magro, '%', GOAL.magro, 60, 80, true);
+  setMetric('musculo', m.musculo, '%', GOAL.musculo, 25, 55, true);
+  setMetric('visceral', m.visceral, '', GOAL.visceral, 1, 20, false);
+  setMetricOseo(m.oseo);
+
+  document.getElementById('last-date').textContent = m.date;
+}
+
+function setMetric(key, value, unit, goal, min, max, higherIsBetter) {
+  const valEl = document.getElementById('val-' + key);
+  const statusEl = document.getElementById('status-' + key);
+  const barEl = document.getElementById('bar-' + key);
+  const markEl = document.getElementById('mark-' + key);
+  const cardEl = document.getElementById('card-' + key);
+
+  if (unit) {
+    valEl.innerHTML = value + ' <span>' + unit + '</span>';
+  } else {
+    valEl.textContent = value;
+  }
+
+  const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+  const goalPct = Math.min(100, Math.max(0, ((goal - min) / (max - min)) * 100));
+
+  barEl.style.width = pct + '%';
+  markEl.style.left = goalPct + '%';
+
+  // tolerance: 1% para porcentajes, 0.5 para valores absolutos
+  const tolerance = unit === '%' ? 1 : 0.5;
+  const ok = Math.abs(value - goal) <= tolerance;
+
+  // isBad = moviéndose en la dirección equivocada
+  // higherIsBetter=true → estar por DEBAJO del objetivo es malo (rojo)
+  // higherIsBetter=false → estar por ENCIMA del objetivo es malo (rojo)
+  const isBad = higherIsBetter ? value < goal : value > goal;
+
+  if (ok) {
+    statusEl.textContent = '✓ En objetivo';
+    statusEl.className = 'metric-status ok';
+    cardEl.className = 'metric-card ok';
+    barEl.style.background = 'var(--green)';
+  } else if (isBad) {
+    // Dirección incorrecta → ROJO
+    statusEl.textContent = higherIsBetter ? '▼ Por debajo del objetivo' : '▲ Por encima del objetivo';
+    statusEl.className = 'metric-status above';
+    cardEl.className = 'metric-card above';
+    barEl.style.background = 'var(--red)';
+  } else {
+    // Pasó el objetivo pero en la dirección buena → VERDE
+    statusEl.textContent = higherIsBetter ? '▲ Por encima del objetivo' : '▼ Por debajo del objetivo';
+    statusEl.className = 'metric-status ok';
+    cardEl.className = 'metric-card ok';
+    barEl.style.background = 'var(--green)';
+  }
+}
+
+function setMetricOseo(value) {
+  document.getElementById('val-oseo').innerHTML = value + ' <span>%</span>';
+  const inRange = value >= GOAL.oseoMin && value <= GOAL.oseoMax;
+  const statusEl = document.getElementById('status-oseo');
+  const barEl = document.getElementById('bar-oseo');
+  const cardEl = document.getElementById('card-oseo');
+  const pct = Math.min(100, ((value - 2) / (6 - 2)) * 100);
+  barEl.style.width = pct + '%';
+
+  if (inRange) {
+    statusEl.textContent = '✓ En rango';
+    statusEl.className = 'metric-status ok';
+    cardEl.className = 'metric-card ok';
+    barEl.style.background = 'var(--green)';
+  } else if (value < GOAL.oseoMin) {
+    statusEl.textContent = '▼ Por debajo';
+    statusEl.className = 'metric-status below';
+    cardEl.className = 'metric-card below';
+    barEl.style.background = 'var(--orange)';
+  } else {
+    statusEl.textContent = '▲ Por encima';
+    statusEl.className = 'metric-status above';
+    cardEl.className = 'metric-card above';
+    barEl.style.background = 'var(--red)';
+  }
+}
+
+// ══════════════════════════════════════════
+//  HOY MEALS (RESUMEN)
+// ══════════════════════════════════════════
+function renderTodayMeals() {
+  const today = DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
+  const container = document.getElementById('today-meals');
+  container.innerHTML = '';
+  const todayMeals = appState.meals[today] || {};
+
+  MEALS.forEach((meal, i) => {
+    const text = todayMeals[meal] || '';
+    const display = text || 'Sin platillo asignado';
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.style.cursor = 'pointer';
+    div.style.transition = 'border-color 0.2s';
+    div.addEventListener('mouseenter', () => div.style.borderColor = 'var(--orange)');
+    div.addEventListener('mouseleave', () => div.style.borderColor = 'var(--border)');
+    div.innerHTML = `
+      <div class="card-title" style="color:${i===0?'var(--orange)':i===2?'var(--green)':i===4?'var(--blue)':'var(--blue-l)'}">${meal}</div>
+      <div style="font-size:0.82rem;color:${!text?'var(--text3)':'var(--text)'};line-height:1.6;">${display}</div>
+      <div style="font-size:0.65rem;color:var(--text3);margin-top:8px;">Toca para ver receta →</div>
+    `;
+    div.onclick = () => openMealModal(today, meal, text);
+    container.appendChild(div);
+  });
+}
+
+// ══════════════════════════════════════════
+//  WEEK GRID
+// ══════════════════════════════════════════
+function renderWeekGrid() {
+  const grid = document.getElementById('week-grid');
+  grid.innerHTML = '';
+
+  // corner
+  const corner = document.createElement('div');
+  corner.className = 'week-header';
+  grid.appendChild(corner);
+
+  // day headers
+  DAYS.forEach(d => {
+    const h = document.createElement('div');
+    h.className = 'week-header day-header';
+    h.textContent = d;
+    grid.appendChild(h);
+  });
+
+  // meals rows
+  MEALS.forEach((meal, mi) => {
+    // label
+    const label = document.createElement('div');
+    label.className = 'week-header meal-label';
+    label.innerHTML = `<div style="color:${mi===0?'var(--orange)':mi===2?'var(--green)':mi===4?'var(--blue)':'var(--blue-l)'};font-size:0.6rem;">${meal}</div>`;
+    grid.appendChild(label);
+
+    // cells
+    DAYS.forEach(day => {
+      const cell = document.createElement('div');
+      const cls = MEAL_CLASSES[mi];
+      cell.className = 'meal-cell ' + cls;
+      const text = (appState.meals[day] && appState.meals[day][meal]) || '';
+      cell.innerHTML = `
+        <div class="meal-type">${meal}</div>
+        <div class="meal-text">${text || '<span style="color:var(--text3)">Vacío</span>'}</div>
+      `;
+      cell.onclick = () => openMealModal(day, meal, text);
+      grid.appendChild(cell);
+    });
+  });
+}
+
+// ══════════════════════════════════════════
+//  HISTORY
+// ══════════════════════════════════════════
+function renderHistory() {
+  const body = document.getElementById('history-body');
+  body.innerHTML = '';
+  const sorted = [...appState.measurements].reverse();
+  sorted.forEach(m => {
+    const tr = document.createElement('tr');
+    const diff = m.peso - GOAL.peso;
+    tr.innerHTML = `
+      <td>${m.date}</td>
+      <td><strong>${m.peso}</strong> kg <span class="badge ${diff>0?'badge-red':'badge-green'}" style="margin-left:6px;">${diff>0?'+':''}${diff.toFixed(1)}</span></td>
+      <td>${m.imc}</td>
+      <td>${m.grasa}%</td>
+      <td>${m.magro}%</td>
+      <td>${m.musculo}%</td>
+      <td>${m.visceral}</td>
+      <td>${m.oseo}%</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+// ══════════════════════════════════════════
+//  CHART
+// ══════════════════════════════════════════
+let chartInstance = null;
+
+function renderChart() {
+  const metric = document.getElementById('chart-metric').value;
+  const res = document.getElementById('chart-res').value;
+
+  let data = [...appState.measurements].sort((a,b) => a.date.localeCompare(b.date));
+
+  // Agregar por resolución
+  if (res === 'semanal' || res === 'quincenal' || res === 'mensual') {
+    const groups = {};
+    data.forEach(m => {
+      const d = new Date(m.date);
+      let key;
+      if (res === 'semanal') {
+        const week = Math.ceil(d.getDate() / 7);
+        key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-S${week}`;
+      } else if (res === 'quincenal') {
+        key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getDate()<=15?'Q1':'Q2'}`;
+      } else {
+        key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+      }
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(m);
+    });
+    data = Object.entries(groups).map(([k, arr]) => {
+      const avg = {};
+      ['peso','imc','grasa','magro','musculo','visceral','oseo'].forEach(f => {
+        avg[f] = arr.reduce((s,m) => s+(parseFloat(m[f])||0), 0) / arr.length;
+        avg[f] = Math.round(avg[f]*10)/10;
+      });
+      return { date: k, ...avg };
+    });
+  }
+
+  const fieldMap = { peso:'peso', imc:'imc', grasa:'grasa', magro:'magro', musculo:'musculo', visceral:'visceral', oseo:'oseo' };
+  const field = fieldMap[metric];
+  const labels = data.map(m => m.date);
+  const values = data.map(m => parseFloat(m[field]) || 0);
+
+  const goalVal = metric === 'oseo' ? GOAL.oseoMin : GOAL[metric];
+  const goalLine = data.map(() => goalVal);
+
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: document.getElementById('chart-metric').options[document.getElementById('chart-metric').selectedIndex].text,
+          data: values,
+          borderColor: '#f97316',
+          backgroundColor: 'rgba(249,115,22,0.08)',
+          borderWidth: 2.5,
+          pointBackgroundColor: '#f97316',
+          pointRadius: 5,
+          tension: 0.35,
+          fill: true
+        },
+        {
+          label: 'Objetivo',
+          data: goalLine,
+          borderColor: '#22c55e',
+          borderWidth: 1.5,
+          borderDash: [6,4],
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#a0a0a0', font: { family:'Inter', size:12 } } },
+        tooltip: { backgroundColor: '#1a1a1a', borderColor: '#2a2a2a', borderWidth:1, titleColor:'#f0f0f0', bodyColor:'#a0a0a0' }
+      },
+      scales: {
+        x: { ticks: { color:'#666', font:{size:11} }, grid: { color:'#1e1e1e' } },
+        y: { ticks: { color:'#666', font:{size:11} }, grid: { color:'#1e1e1e' } }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+//  MODALS
+// ══════════════════════════════════════════
+
+// ═══════════════════════════════════════
+//  RANDOMIZAR RECETAS
+// ═══════════════════════════════════════
+function shuffleRecipes() {
+  const byType = { "Desayuno":[], "Colacion":[], "Comida":[], "Cena":[] };
+  Object.entries(RECIPES).forEach(function(entry) {
+    var name = entry[0], r = entry[1];
+    if (r.tipo === "Colacion" || r.tipo === "Colaci\u00f3n") byType["Colacion"].push(name);
+    else if (r.tipo === "Desayuno") byType["Desayuno"].push(name);
+    else if (r.tipo === "Comida") byType["Comida"].push(name);
+    else if (r.tipo === "Cena") byType["Cena"].push(name);
+  });
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  var DAYS2 = ['Lun','Mar','Mi\u00e9','Jue','Vie','S\u00e1b','Dom'];
+  var newMeals = {};
+  DAYS2.forEach(function(d) {
+    newMeals[d] = {
+      "Desayuno":    pick(byType["Desayuno"]) || "",
+      "Colaci\u00f3n AM": pick(byType["Colacion"]) || "",
+      "Comida":      pick(byType["Comida"]) || "",
+      "Colaci\u00f3n PM": pick(byType["Colacion"]) || "",
+      "Cena":        pick(byType["Cena"]) || ""
+    };
+  });
+
+  appState.meals = newMeals;
+  saveState();
+  renderWeekGrid();
+  renderTodayMeals();
+  showToast('Recetas actualizadas al azar');
+}
+
+function openMeasModal() {
+  document.getElementById('meas-modal').classList.add('open');
+}
+
+function closeMeasModal() {
+  document.getElementById('meas-modal').classList.remove('open');
+}
+
+function saveMeasurement() {
+  const get = id => parseFloat(document.getElementById(id).value) || 0;
+  const date = document.getElementById('m-date').value;
+  if (!date) { showToast('⚠️ Selecciona una fecha'); return; }
+
+  const m = {
+    date,
+    peso: get('m-peso'),
+    imc: get('m-imc'),
+    grasa: get('m-grasa'),
+    magro: get('m-magro'),
+    musculo: get('m-musculo'),
+    visceral: get('m-visceral'),
+    oseo: get('m-oseo')
+  };
+
+  // Si ya existe esa fecha, reemplazar
+  const idx = appState.measurements.findIndex(x => x.date === date);
+  if (idx >= 0) appState.measurements[idx] = m;
+  else appState.measurements.push(m);
+
+  appState.measurements.sort((a,b) => a.date.localeCompare(b.date));
+  saveState();
+  updateMetricCards();
+  renderHistory();
+  if (chartInstance) renderChart();
+  closeMeasModal();
+  showToast('✅ Guardando medición...');
+  saveMeasurementsToGitHub(appState.measurements);
+}
+
+function openMealModal(day, meal, text) {
+  document.getElementById('edit-day').value = day;
+  document.getElementById('edit-meal').value = meal;
+  document.getElementById('edit-text').value = text;
+  document.getElementById('meal-modal-title').textContent = meal + ' — ' + day;
+
+  // Reset view
+  document.getElementById('meal-view-panel').style.display = 'block';
+  document.getElementById('meal-edit-panel').style.display = 'none';
+
+  // Cargar receta automáticamente
+  setTimeout(loadRecipeDetail, 50);
+
+  document.getElementById('meal-modal').classList.add('open');
+}
+
+function toggleMealEdit() {
+  const viewPanel = document.getElementById('meal-view-panel');
+  const editPanel = document.getElementById('meal-edit-panel');
+  const isEditing = editPanel.style.display !== 'none';
+  viewPanel.style.display = isEditing ? 'block' : 'none';
+  editPanel.style.display = isEditing ? 'none' : 'block';
+}
+
+function loadRecipeDetail() {
+  const text = document.getElementById('edit-text').value.trim();
+  const meal = document.getElementById('edit-meal').value;
+  const out = document.getElementById('meal-recipe-output');
+
+  if (!text) {
+    out.textContent = '⚠️ No hay platillo asignado. Usa ✏️ Editar para agregar uno.';
+    return;
+  }
+
+  const r = RECIPES[text];
+  if (!r) {
+    out.textContent = `📋 ${text}\n\nReceta no encontrada en la base de datos local.\nPide la receta a Claude: "Dame la receta completa de: ${text}"`;
+    return;
+  }
+
+  const ing = r.ingredientes.map(i => `  • ${i}`).join('\n');
+  const pasos = r.pasos.map((p, i) => `  ${i+1}. ${p}`).join('\n');
+
+  out.textContent = `🍽️  ${text}
+⏱ ${r.tiempo}  |  🔥 ${r.calorias}  |  💪 Proteína: ${r.proteina}
+
+📦 INGREDIENTES:
+${ing}
+
+👨‍🍳 PREPARACIÓN:
+${pasos}
+
+💡 TIP CrossFit:
+  ${r.tip}`;
+}
+
+function closeMealModal() {
+  document.getElementById('meal-modal').classList.remove('open');
+}
+
+function saveMealEdit() {
+  const day = document.getElementById('edit-day').value;
+  const meal = document.getElementById('edit-meal').value;
+  const text = document.getElementById('edit-text').value.trim();
+  if (!appState.meals[day]) appState.meals[day] = {};
+  appState.meals[day][meal] = text;
+  saveState();
+  renderWeekGrid();
+  renderTodayMeals();
+  closeMealModal();
+  showToast('✅ Comida actualizada');
+}
+
+function saveMeals() {
+  saveState();
+  showToast('💾 Semana guardada');
+}
+
+// ══════════════════════════════════════════
+//  AI RECIPES
+// ══════════════════════════════════════════
+async function generateMeals() {
+  const protein = document.getElementById('pref-protein')?.value || 'Pollo, chuleta ahumada, salmón';
+  const avoid = document.getElementById('pref-avoid')?.value || 'Ejote';
+  const cals = document.getElementById('pref-cals')?.value || '2400 kcal / día';
+
+  const outputEl = document.getElementById('ai-recipes-output');
+  if (outputEl) {
+    outputEl.innerHTML = '<div class="ai-loading"><div class="dot-pulse"><span></span><span></span><span></span></div> Generando recetas...</div>';
+  }
+
+  showToast('🤖 Generando plan semanal...');
+
+  const prompt = `Eres un nutriólogo experto. Genera un plan de comidas semanal saludable y balanceado para alguien con los siguientes datos:
+- Peso actual: 85 kg, objetivo: 75 kg
+- Estatura: 175 cm, IMC: 28.1
+- Grasa corporal: 27.5% (objetivo: 20%)
+- Practica CrossFit regularmente
+- Proteínas disponibles: ${protein}
+- Ingredientes a EVITAR: ${avoid}
+- Objetivo calórico: ${cals}
+
+Genera exactamente 7 días (Lunes a Domingo) con este formato JSON ESTRICTO y nada más. Sin texto antes ni después, sin bloques markdown:
+{"Lun":{"Desayuno":"...","Colación AM":"...","Comida":"...","Colación PM":"...","Cena":"..."},"Mar":{"Desayuno":"...","Colación AM":"...","Comida":"...","Colación PM":"...","Cena":"..."},"Mié":{"Desayuno":"...","Colación AM":"...","Comida":"...","Colación PM":"...","Cena":"..."},"Jue":{"Desayuno":"...","Colación AM":"...","Comida":"...","Colación PM":"...","Cena":"..."},"Vie":{"Desayuno":"...","Colación AM":"...","Comida":"...","Colación PM":"...","Cena":"..."},"Sáb":{"Desayuno":"...","Colación AM":"...","Comida":"...","Colación PM":"...","Cena":"..."},"Dom":{"Desayuno":"...","Colación AM":"...","Comida":"...","Colación PM":"...","Cena":"..."}}`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": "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",
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err?.error?.message || 'HTTP ' + response.status);
+    }
+
+    const data = await response.json();
+    const text = (data.content || []).map(i => i.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+
+    let meals;
+    try {
+      meals = JSON.parse(clean);
+    } catch(e) {
+      throw new Error('No se pudo interpretar la respuesta de la IA');
+    }
+
+    DAYS.forEach(day => {
+      if (meals[day]) {
+        appState.meals[day] = { ...appState.meals[day], ...meals[day] };
+      }
+    });
+
+    appState.lastGenerated = new Date().toISOString();
+    saveState();
+    renderWeekGrid();
+    renderTodayMeals();
+
+    if (outputEl) {
+      let txt = '🤖 Plan generado el ' + new Date().toLocaleString('es-MX') + '\n\n';
+      DAYS.forEach(d => {
+        if (meals[d]) {
+          txt += `── ${d} ──\n`;
+          MEALS.forEach(m => { if (meals[d][m]) txt += `  ${m}: ${meals[d][m]}\n`; });
+          txt += '\n';
+        }
+      });
+      outputEl.textContent = txt;
+    }
+
+    const lastGenEl = document.getElementById('last-gen-info');
+    if (lastGenEl) {
+      lastGenEl.innerHTML = `<strong style="color:var(--green)">✅ Recetas generadas</strong><br><span style="color:var(--text3);">${new Date().toLocaleString('es-MX')}</span><br><br>Proteínas: ${protein}<br>Sin: ${avoid}`;
+    }
+
+    showToast('✅ Recetas cargadas en el cronograma');
+
+  } catch(err) {
+    console.error(err);
+    if (outputEl) outputEl.textContent = '⚠️ Error al generar recetas: ' + err.message;
+    showToast('❌ Error al generar recetas');
+  }
+}
+
+// ══════════════════════════════════════════
+//  EXPORT CSV
+// ══════════════════════════════════════════
+function exportCSV() {
+  const headers = ['Fecha','Peso','IMC','Grasa%','Magro%','Musculo%','Visceral','Oseo%'];
+  const rows = appState.measurements.map(m =>
+    [m.date, m.peso, m.imc, m.grasa, m.magro, m.musculo, m.visceral, m.oseo].join(',')
+  );
+  const csv = [headers.join(','), ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'mediciones_salud.csv';
+  a.click();
+  showToast('⬇ CSV exportado');
+}
+
+// ══════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// click outside modal closes it
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+</script>
+</body>
+</html>
